@@ -1,0 +1,29 @@
+// Zed tasks for slotr. Copy into ~/.config/zed/tasks.json (all projects) or <project>/.zed/tasks.json.
+// Tasks run in Zed's integrated terminal, which is a real TTY, so slotr runs inline and the fzf pickers work.
+[
+  {
+    "label": "slotr",
+    "command": "slotr",
+    "args": ["run", "--via", "inline"],
+    // The active file; "${VAR:}" keeps the task available when no file is open (slotr then asks via fzf).
+    "env": { "CURRENT_FILE": "${ZED_FILE:}" },
+    // Zed has no stdin hand-off for the buffer, so save it first; slotr then reads the file from disk.
+    "save": "current",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "show_summary": false,
+    "show_command": false
+  },
+  {
+    // Ignores the open file: always lets the picker choose the file.
+    "label": "slotr: pick file",
+    "command": "slotr",
+    "args": ["run", "--via", "inline"],
+    "env": { "CURRENT_FILE": "" },
+    "save": "all",
+    "reveal": "always",
+    "show_summary": false,
+    "show_command": false
+  }
+]

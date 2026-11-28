@@ -1,0 +1,24 @@
+exclude = ["build", "lib"]
+
+[tasks]
+"build all"  = "c3c build"
+"run target" = "c3c run {{target}}"
+"test"       = "c3c compile-test"
+
+["run file"]
+run = "c3c compile-run {{file}}"
+ext = ["c3"]
+
+["module name"]
+run  = "echo {{module}}"
+ext  = ["c3"]
+mode = "print"
+
+[placeholders.module]
+file_regex = '^\s*module\s+(\w+)'
+
+[placeholders.target]
+sources = [
+  { file_regex = '^\s*module\s+(\w+)', ext = ["c3"] },   # module of the current file
+  { targets = "c3" },                                    # else pick from project.json
+]

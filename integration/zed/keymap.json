@@ -1,0 +1,11 @@
+// Add to ~/.config/zed/keymap.json
+[
+  {
+    "context": "Workspace",
+    "bindings": {
+      // Spawn the slotr task for the active file. reevaluate_context re-reads ZED_FILE on every run.
+      "alt-r": ["task::Spawn", { "task_name": "slotr", "reevaluate_context": true }],
+      "alt-shift-r": ["task::Spawn", { "task_name": "slotr: pick file" }]
+    }
+  }
+]

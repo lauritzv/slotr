@@ -1,0 +1,16 @@
+[tasks]
+"run package" = "odin run {{dir_rel}}"
+"debug build" = "odin build {{dir_rel}} -debug"
+"run project" = "odin run ."
+
+["run file"]
+run = "odin run {{file_rel}} -file"
+ext = ["odin"]
+
+["package name"]
+run  = "echo {{package}}"
+ext  = ["odin"]
+mode = "print"
+
+[placeholders.package]
+file_regex = '^\s*package\s+(\w+)'

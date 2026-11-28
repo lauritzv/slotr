@@ -1,0 +1,13 @@
+exclude = ["buildDir", "subprojects"]
+
+[tasks]
+"build and run"       = "meson compile -C buildDir && ./buildDir/experiment"
+"reconfigure debug"   = "meson setup buildDir --reconfigure --buildtype=debug"
+"reconfigure release" = "meson setup buildDir --reconfigure --buildtype=release"
+"compile"             = "meson compile -C buildDir"
+"run executable"      = "./buildDir/experiment"
+"docker"              = "docker build -t c-experiments . && docker run --rm -it c-experiments"
+
+["run file"]
+run = "clang {{file}} -std=c11 -Wall -Werror -o buildDir/{{file_stem}} && ./buildDir/{{file_stem}}"
+ext = ["c"]
