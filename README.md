@@ -81,7 +81,7 @@ SLOTR_VIA=rex slotr run --file "$F"  # same, via env (useful in editor configs)
 
 If the launch fails, `--via rex` reports the error; in auto mode slotr falls through to kitty, then to running inline if a terminal is attached.
 
-Caveats: this follows the `session.new_layer` call used by the `tman` project. It was verified against Rex via `rex api describe session.new_layer` and `rex block types --json`; the payload may need adjusting for other Rex versions. Check `rex __internal skill` / `rex api --help` for the current API.
+Caveats: the payload matches the schemas from `rex api describe session.new_layer` and `rex block types --json` and was run against a real Rex; it may need adjusting for other Rex versions. Check `rex __internal skill` / `rex api --help` for the current API.
 
 ## Not verified here
-The rex launcher follows the API used by tman (`rex api call … session.new_layer`) but was not run (rex is not installed on this machine). The nvim launcher was tested against a headless nvim (split fallback), not a snacks float.
+The Zed integration and the cmake/zig target providers are untested. The nvim launcher was tested against a headless nvim (split fallback), not a snacks float.
