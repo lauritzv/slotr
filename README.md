@@ -2,8 +2,33 @@
 
 Editor-agnostic task runner with [pilot.nvim](https://github.com/pewpewnor/pilot.nvim)-style `{{placeholders}}`, a tiny task format, and an fzf picker for anything it can't resolve.
 
+## Install
+
+Requirements:
+
+- **Go** (see `go` in `go.mod`) to build. Go dependencies (only `github.com/BurntSushi/toml`) are fetched automatically on build.
+- **fzf** at runtime for the pickers: `brew install fzf` (macOS) or your package manager.
+- Optional: `kitten` (kitty), `rex`, or nvim with snacks, only for the panel launchers.
+
+Build and put it on your `PATH`:
+
 ```sh
-go build -o bin/slotr ./cmd/slotr     # needs fzf at runtime
+git clone https://github.com/lauritzv/slotr.git && cd slotr
+go mod download                         # optional; go build does this too
+go build -o bin/slotr ./cmd/slotr
+
+# symlink (rebuilding updates the installed binary) ...
+mkdir -p ~/.local/bin
+ln -sf "$PWD/bin/slotr" ~/.local/bin/slotr
+# ... or copy
+install -m 755 bin/slotr ~/.local/bin/slotr
+```
+
+Make sure `~/.local/bin` is on `PATH` (e.g. `export PATH="$HOME/.local/bin:$PATH"` in your shell profile), or use `/usr/local/bin` with `sudo`. Alternatively `go install ./cmd/slotr` installs to `$(go env GOPATH)/bin`. Editors and kitty/Rex panels start with their own environment, so the directory must be on the `PATH` they see (a login-shell profile is best). Verify with `slotr doctor`.
+
+## Usage
+
+```sh
 slotr init            # scaffold slotr.toml (c3, meson, cargo, zig, cmake, odin detected)
 slotr                 # pick a task, resolve placeholders, run
 slotr run "run file" --file src/main.c
@@ -61,7 +86,57 @@ sources = [ { file_regex = '^\s*module\s+(\w+)', ext = ["c3"] }, { targets = "c3
 
 With a terminal, slotr runs inline. Without one (editor job, keybinding) it opens itself in the first usable panel: **nvim** (snacks float, via `$NVIM`) → **rex** (floating layer, via `$REX_BLOCK`) → **kitty** (dock, via a live remote-control socket) → error. Force with `--via nvim|rex|kitty|inline|panel` or `$SLOTR_VIA`. Panels pause on "press enter to close".
 
-See `integration/` for the nvim keymap, kitty mapping and Zed tasks (`integration/zed/`: the active file comes from `$ZED_FILE` via `CURRENT_FILE`, saved first with `"save": "current"`), and `integration/examples/` for ports of the Justfile/pilot.json setups.
+See [Integrations](#integrations) for kitty, nvim and Zed, and `integration/examples/` for ports of the Justfile/pilot.json setups.
+
+## Integrations
+
+All integrations follow one contract: pass the active file with `--file`, optionally the unsaved buffer with `--stdin`, and let slotr resolve the rest with its pickers. Files are in `integration/`.
+
+### Kitty (docked panel)
+
+Two ways to use kitty; both open a dock at the bottom of the OS window, so your editor stays visible above it.
+
+**1. Keybinding (works anywhere in kitty).** Add to `kitty.conf`; copy it from `integration/kitty.conf`:
+
+```conf
+map kitty_mod+j launch --type=window-dock --dock-edge=bottom --dock-size=40% --cwd=current --copy-env slotr run --via inline --pause
+```
+
+- `--cwd=current` starts the dock in the focused window's directory, so slotr finds the right `slotr.toml`.
+- `--copy-env` copies the focused window's environment (including `PATH`). If slotr is not found, use a login shell or set `PATH` explicitly: `launch ... bash -lc 'slotr run --via inline --pause'`.
+- The dock is a real terminal, so slotr runs inline: pick a task (the preview pane shows its template), answer placeholder pickers, the task runs, and `--pause` waits for Enter before the dock closes.
+- Without a file the file picker opens (filtered by the task's `ext`); the `current file` is not known to kitty.
+
+**2. Launched from another program (automatic).** When slotr runs without a terminal (editor job, script) and no nvim/rex is detected, it docks itself through remote control. Requirements in `kitty.conf`:
+
+```conf
+allow_remote_control socket-only
+listen_on unix:/tmp/kitty
+```
+
+`kitten` must be on `PATH`. slotr uses `$KITTY_LISTEN_ON`, or falls back to the newest live `/tmp/kitty*` socket. It launches `kitten @ launch --type=window-dock --dock-edge=bottom --dock-size=40% --copy-env --cwd=<cwd>` and falls back to `--type=overlay` on stock kitty (which has no `window-dock`). Force it with `--via kitty`; check with `slotr doctor`.
+
+Workflow: press the key, choose a task, (choose a file), watch output, press Enter to close.
+
+### Neovim
+
+`integration/nvim.lua` needs no plugin. Copy it into your config (e.g. `lua/config/slotr.lua` and `require("config.slotr")`, or paste into `keymaps.lua`):
+
+```lua
+vim.keymap.set("n", "<leader>Rr", function() run() end, { desc = "slotr: pick task" })
+```
+
+What it does: runs `slotr run [task] --file <buffer path> --stdin` with the **unsaved buffer** on stdin, in `vim.fn.getcwd()`. slotr has no terminal there, so it picks a panel itself: because `$NVIM` is set in nvim, it opens a snacks terminal float inside this nvim (falls back to a split if snacks is missing). Unsaved edits are therefore used by `file_regex` sources (e.g. `package` from the buffer) and the temp copy is deleted afterwards. Bind a specific task with `run("run file")`. Non-zero exits from slotr itself show as a notification. Requires `slotr` on nvim's `PATH`.
+
+### Zed
+
+Zed tasks run in the integrated terminal (a real TTY), so slotr runs inline there.
+
+1. Copy `integration/zed/tasks.json` to `~/.config/zed/tasks.json` (all projects) or `<project>/.zed/tasks.json`.
+2. Merge `integration/zed/keymap.json` into `~/.config/zed/keymap.json`.
+3. Use `alt-r` to run the `slotr` task for the active file, or `alt-shift-r` for `slotr: pick file` (ignores the open file and always asks).
+
+How the buffer is fed: Zed cannot pipe a buffer over stdin, so the task sets `CURRENT_FILE=${ZED_FILE:}` (slotr reads `$CURRENT_FILE` when `--file` is absent) and uses `"save": "current"` so the file on disk is up to date. `${ZED_FILE:}` is empty when no file is open, then slotr falls back to its picker. `reevaluate_context` in the keymap re-reads the file on each run. Zed's task terminal is reused (`use_new_terminal: false`); use the task's `reveal` and `allow_concurrent_runs` options to adjust. This integration is untested in a live Zed.
 
 ### Rex floating panel
 
