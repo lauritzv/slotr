@@ -55,8 +55,23 @@ exclude = ["tests"]                   # extra folders hidden from this task's pi
 
 ### Placeholders
 
-Builtins: `file file_rel file_name file_stem file_ext dir dir_rel dir_name cwd cwd_name root env.NAME`.
-`dir*`/`file*` come from `--file`/`$CURRENT_FILE`; if absent, an fzf file picker (filtered by the task's `ext`) is shown.
+Use placeholders in a task as `{{name}}`. Built-in placeholders:
+
+| placeholder | explanation |
+|---|---|
+| `{{file}}` | absolute path of the current file (`--file`, `$CURRENT_FILE`, or picked with fzf) |
+| `{{file_rel}}` | file path relative to the project root |
+| `{{file_name}}` | file name with extension (`main.c`) |
+| `{{file_stem}}` | file name without extension (`main`) |
+| `{{file_ext}}` | extension without the dot (`c`) |
+| `{{dir}}` | absolute directory of the file |
+| `{{dir_rel}}` | directory of the file relative to the project root |
+| `{{dir_name}}` | name of the file's directory only |
+| `{{cwd}}` / `{{root}}` | project root (where `slotr.toml` was found); tasks run here |
+| `{{cwd_name}}` | name of the project root directory |
+| `{{env.NAME}}` | value of environment variable `NAME` (empty if unset) |
+
+`file*` and `dir*` use the file passed by the editor; if there is none, an fzf file picker (filtered by the task's `ext`) opens.
 Values are shell-quoted; `{{x|raw}}` disables that; `{{{x}}}` is a literal `{{x}}`.
 
 Custom placeholders: an ordered `sources` chain, the first source that yields a value wins; several candidates open fzf.
@@ -79,6 +94,49 @@ file_regex = '^package\s+(\w+)'
 [placeholders.target]
 sources = [ { file_regex = '^\s*module\s+(\w+)', ext = ["c3"] }, { targets = "c3" } ]
 ```
+
+### Creating a custom placeholder
+
+Any `{{name}}` that is not built in must be defined under `[placeholders.name]` in the project's `slotr.toml`.
+
+1. **Use it in a task.** Example: a .NET solution with several projects.
+
+   ```toml
+   [tasks]
+   "run project"  = "dotnet run --project {{project}}"
+   "test project" = "dotnet test {{project}}"
+   ```
+
+2. **Define where its value comes from.** Add a `[placeholders.project]` table with one or more sources. Sources are tried in order; the first that yields a value wins. If a source yields several candidates, an fzf picker opens; if none yields anything, `default` is used.
+
+   ```toml
+   [placeholders.project]
+   prompt = "Project"
+   list = "find . -name '*.csproj' -not -path '*/obj/*' -not -path '*/bin/*'"
+   ```
+
+   `slotr` lists every `.csproj`, you pick one, and `dotnet run --project ./Api/Api.csproj` runs. A single match is used without asking.
+
+   Django is the same idea: pick an app and a management command from lists.
+
+   ```toml
+   [tasks]
+   "manage"   = "python manage.py {{command}}"
+   "test app" = "python manage.py test {{app}}"
+
+   [placeholders.app]
+   list = "find . -name apps.py -not -path './.venv/*' -exec dirname {} \\; | sed 's|^\\./||'"
+   multi = true                      # tab-select several apps; they are passed space-separated
+
+   [placeholders.command]
+   list = "printf '%s\\n' runserver migrate makemigrations shell test"
+   ```
+
+3. **Pick the source type:** `file_regex` (parse the current buffer), `json_keys` (keys from a JSON file), `targets` (build targets from c3/meson/cmake/cargo/zig), `list`/`run` (shell output), `pick_file`/`pick_dir` (fzf over the project), `value` (literal). See the table above.
+4. **Options:** `default`, `prompt`, `multi = true` for multi-select (values are joined with spaces).
+5. **Test it** without an editor: `slotr run "run project"`, or bare `slotr` to be asked. Use `--set project=./Api/Api.csproj` to override a value non-interactively. `slotr doctor` shows what was detected.
+
+Placeholders can also be defined once in `~/.config/slotr/config.toml` to share across projects; a project definition with the same name overrides it.
 
 ## Input and launching
 
