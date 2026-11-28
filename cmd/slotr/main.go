@@ -23,10 +23,11 @@ const usage = `slotr - run project tasks with {{placeholders}}
 Usage:
   slotr [flags]                      pick a task, resolve placeholders, run it
   slotr run [task] [flags]           run a task (picked when omitted)
-  slotr list [--json] [flags]        list tasks applicable to --file
+  slotr list [--json|--names] [flags] list tasks applicable to --file
   slotr init                         scaffold slotr.toml for this project
   slotr edit                         open the project task file in $EDITOR
   slotr doctor                       show detected config and launchers
+  slotr completions bash|zsh|fish    print a tab-completion script (completes task names)
 
 Flags:
   --file PATH         current file (path input for placeholders); $CURRENT_FILE is the fallback
@@ -44,6 +45,7 @@ type options struct {
 	rmBuffer   bool
 	via        string
 	pause      bool
+	names      bool
 	asJSON     bool
 	sets       multi
 	args       []string
@@ -65,6 +67,7 @@ func parse(name string, argv []string) (*options, error) {
 	fs.StringVar(&o.via, "via", os.Getenv("SLOTR_VIA"), "")
 	fs.BoolVar(&o.pause, "pause", false, "")
 	fs.BoolVar(&o.asJSON, "json", false, "")
+	fs.BoolVar(&o.names, "names", false, "")
 	fs.Var(&o.sets, "set", "")
 	// Allow flags after the task name: run build --file x
 	var pos []string
@@ -111,7 +114,7 @@ func realMain(args []string) int {
 	cmd := "run"
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		switch args[0] {
-		case "run", "list", "init", "edit", "doctor", "help":
+		case "run", "list", "init", "edit", "doctor", "help", "completions":
 			cmd, args = args[0], args[1:]
 		default:
 			// bare task name: slotr "build"
@@ -144,6 +147,8 @@ func realMain(args []string) int {
 		return fail(cmdEdit())
 	case "doctor":
 		return cmdDoctor(o)
+	case "completions":
+		return cmdCompletions(o)
 	}
 	return 2
 }
@@ -170,6 +175,9 @@ func loadConfig(o *options) (*config.Config, error) {
 func cmdList(o *options) int {
 	cfg, err := loadConfig(o)
 	if err != nil {
+		if o.names { // completion scripts: stay silent outside a project
+			return 1
+		}
 		return fail(err)
 	}
 	type row struct {
@@ -183,6 +191,12 @@ func cmdList(o *options) int {
 		if runner.Visible(t, o.file) {
 			rows = append(rows, row{t.Name, t.Run, t.Ext, t.Mode})
 		}
+	}
+	if o.names {
+		for _, r := range rows {
+			fmt.Println(r.Name)
+		}
+		return 0
 	}
 	if o.asJSON {
 		b, _ := json.MarshalIndent(rows, "", "  ")

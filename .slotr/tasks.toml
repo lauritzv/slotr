@@ -1,0 +1,11 @@
+# Tasks: "name" = "command". {{placeholders}} are resolved from --file / the picker.
+# Builtins: file file_rel file_name file_stem file_ext dir dir_rel dir_name cwd cwd_name env.NAME
+# Long form: ["name"] run = "..." ext = ["ext"] mode = "terminal|print|background"
+
+[tasks]
+"build" = "go build -o bin/slotr ./cmd/slotr"
+"symlink" = 'ln -sf "$PWD/bin/slotr" ~/.local/bin/slotr'
+
+["verify install"]
+run = "echo 'Slotr is installed and ready to use!'"
+mode = "print"

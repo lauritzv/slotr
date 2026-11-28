@@ -53,6 +53,16 @@ mode = "terminal"                     # terminal (default) | print | background
 exclude = ["tests"]                   # extra folders hidden from this task's pickers only
 ```
 
+### Task modes
+
+`mode` in the long task form controls how the command runs:
+
+| mode | explanation |
+|---|---|
+| `terminal` (default) | echoes the command (dimmed `$ cmd` on stderr), runs it attached to the terminal, waits and returns its exit code |
+| `print` | like `terminal` but without the echoed `$ cmd` line, for quiet tasks whose output is used directly (e.g. `echo {{file_stem}}`) |
+| `background` | starts the command with no stdin and returns immediately without waiting and without the exit code, so use it for GUI/launcher commands (stdout/stderr still go to the terminal) |
+
 ### Placeholders
 
 Use placeholders in a task as `{{name}}`. Built-in placeholders:
@@ -146,6 +156,21 @@ With a terminal, slotr runs inline. Without one (editor job, keybinding) it open
 
 See [Integrations](#integrations) for kitty, nvim and Zed, and `integration/examples/` for ports of the Justfile/pilot.json setups.
 
+## Shell completion
+
+`slotr <TAB>` and `slotr run <TAB>` complete the **tasks of the current project** (read live from `slotr.toml`, filtered by `--file` when given), plus subcommands and flags. Outside a project only the subcommands and flags are offered.
+
+```sh
+# zsh: add to ~/.zshrc after compinit
+eval "$(slotr completions zsh)"
+# bash: add to ~/.bashrc
+eval "$(slotr completions bash)"
+# fish
+slotr completions fish > ~/.config/fish/completions/slotr.fish
+```
+
+Task names containing spaces are escaped for you. The scripts call `slotr list --names`, which you can also use in your own tooling.
+
 ## Integrations
 
 All integrations follow one contract: pass the active file with `--file`, optionally the unsaved buffer with `--stdin`, and let slotr resolve the rest with its pickers. Files are in `integration/`.
@@ -217,4 +242,4 @@ If the launch fails, `--via rex` reports the error; in auto mode slotr falls thr
 Caveats: the payload matches the schemas from `rex api describe session.new_layer` and `rex block types --json` and was run against a real Rex; it may need adjusting for other Rex versions. Check `rex __internal skill` / `rex api --help` for the current API.
 
 ## Not verified here
-The Zed integration and the cmake/zig target providers are untested. The nvim launcher was tested against a headless nvim (split fallback), not a snacks float.
+The Zed integration, the fish completion script and the cmake/zig target providers are untested. The nvim launcher was tested against a headless nvim (split fallback), not a snacks float.
