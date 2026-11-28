@@ -85,6 +85,16 @@ func (Nvim) Launch(argv []string, cwd string) error {
 
 // ---- rex: floating layer in the current window ----
 
+// rexScript runs argv through sh so quoting is exact, keeps the pane open on a non-zero exit.
+func rexScript(argv []string) string {
+	q := make([]string, len(argv))
+	for i, a := range argv {
+		q[i] = "'" + strings.ReplaceAll(a, "'", `'\''`) + "'"
+	}
+	return strings.Join(q, " ") + `; s=$?; ` +
+		`if [ $s -ne 0 ]; then printf '\n[slotr exited %s] press enter to close' "$s"; read -r _; fi`
+}
+
 type Rex struct{}
 
 func (Rex) Name() string { return "rex" }
@@ -123,9 +133,8 @@ func (Rex) Launch(argv []string, cwd string) error {
 			"flavor": "com.superlogical.terminal.shell",
 			"label":  "slotr",
 			"options": map[string]any{
-				"command":     argv,
-				"cwd":         cwd,
-				"interactive": true,
+				"command": []string{"/bin/sh", "-c", rexScript(argv), "slotr"},
+				"cwd":     cwd,
 			},
 		}},
 	})
